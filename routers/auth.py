@@ -10,10 +10,18 @@ from db.base import User
 from db.serializers import user_to_dict
 from middleware.auth import create_access_token
 from models import SendOTPRequest, VerifyOTPRequest
-from services.otp import generate_otp, store_otp, verify_stored_otp
+from services.otp import generate_otp, seconds_until_otp_allowed, store_otp, verify_stored_otp
 from services.sms import is_sms_dev_mode, send_otp_sms
 
 router = APIRouter(prefix="/auth", tags=["auth"])
+
+
+def _wait_text(seconds: int) -> str:
+    if seconds < 90:
+        return f"{seconds} seconds"
+    if seconds < 5400:
+        return f"{round(seconds / 60)} minutes"
+    return f"{round(seconds / 3600)} hours"
 
 
 @router.post("/send-otp")
@@ -24,6 +32,18 @@ async def send_otp(
     """Send OTP to mobile number"""
     try:
         mobile = request.mobile
+
+        # Anyone can call this and every call is an SMS to someone's phone, so one
+        # number only gets so many (see config.OTP_*).
+        wait = await seconds_until_otp_allowed(session, mobile)
+        if wait:
+            logger.warning("OTP for %s refused: asked again too soon (%ss to wait)", mobile, wait)
+            raise HTTPException(
+                status_code=429,
+                detail=f"Too many OTP requests. Please try again in {_wait_text(wait)}.",
+                headers={"Retry-After": str(wait)},
+            )
+
         otp = generate_otp(mobile)
 
         await store_otp(session, mobile, otp)
@@ -45,6 +65,8 @@ async def send_otp(
             "message": "OTP sent successfully" if sms_sent else "OTP generated (SMS not delivered)",
             "otp": otp if include_otp else None,
         }
+    except HTTPException:
+        raise
     except Exception as e:
         logger.error(f"Error in send_otp: {str(e)}")
         raise HTTPException(status_code=500, detail=str(e))

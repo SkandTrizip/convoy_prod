@@ -19,6 +19,12 @@ VEUP_SENDER_ID = os.environ.get("VEUP_SENDER_ID", "SHRKSP")
 VEUP_TEMPLATE_ID = os.environ.get("VEUP_TEMPLATE_ID", "1707176733907742920")
 VEUP_CAMPAIGN_NAME = os.environ.get("VEUP_CAMPAIGN_NAME", "shipment_tracking")
 OTP_EXPIRY_MINUTES = int(os.environ.get("OTP_EXPIRY_MINUTES", "10"))
+# How often one mobile number may be sent a login OTP (each one is a paid SMS to a
+# real person's phone, and /auth/send-otp needs no login). The app's own "Resend"
+# button unlocks after 24 s, so the pause between two sends must stay below that.
+OTP_RESEND_COOLDOWN_SECONDS = int(os.environ.get("OTP_RESEND_COOLDOWN_SECONDS", "20"))
+OTP_MAX_PER_HOUR = int(os.environ.get("OTP_MAX_PER_HOUR", "5"))
+OTP_MAX_PER_DAY = int(os.environ.get("OTP_MAX_PER_DAY", "10"))
 
 # Truck post visibility (auto-expire + reactivate window)
 POST_EXPIRE_HOURS = int(os.environ.get("POST_EXPIRE_HOURS", "24"))

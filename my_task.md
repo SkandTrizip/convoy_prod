@@ -895,6 +895,25 @@ The flow now: driver accepts (final: no withdrawing afterwards) -> the requester
 - Hindi, Kannada and Marathi texts are mine: native-speaker check please.
 - Pushing the two branches and applying the migrations on Azure are on hold, as you asked.
 
+## Part O: Non-stop login OTP SMS (12 Nov 2026)
+
+**What was wrong:** `POST /api/auth/send-otp` needs no login and had no limit of any kind, and every call sends a real, paid SMS through Veup. Anyone (a script, a bot, a bug in a client) can make one number's phone buzz non-stop. The app itself is not looping: its Resend button is locked for 24 s and nothing retries on its own. Nothing on this Mac is sending either (no server or script running, and the local `logs/access.log` shows no burst), so it is hitting the **deployed** backend.
+
+**What is changed (built, tested, not deployed):** one number (any spelling: `7999405125`, `917999405125`, `+917999405125`) can be sent at most one OTP every 20 s, 5 per hour and 10 per day; after that the API answers `429` with "Too many OTP requests. Please try again in N minutes." and **no SMS is sent**. It also applies to the QA numbers (their login needs no SMS). No database migration: it counts the `login_otps` rows, which are now kept for a day (older codes are expired, not deleted, so an old code can't be reused). Limits can be tuned with `OTP_RESEND_COOLDOWN_SECONDS`, `OTP_MAX_PER_HOUR`, `OTP_MAX_PER_DAY` in the server's `.env`.
+
+- [ ] **O1. Find who is calling (on the Azure VM, in the backend folder).** Count the calls per caller; one address with hundreds is the culprit:
+  ```bash
+  grep "POST /api/auth/send-otp" logs/access.log | awk -F'client=' '{print $2}' | sort | uniq -c | sort -rn | head
+  ```
+  If every call shows the same address (`127.0.0.1` or the proxy's), the real caller is only in the nginx/proxy access log: look there instead.
+- [ ] **O2. Which number is it?** The numbers being texted:
+  ```bash
+  grep "OTP SMS sent via Veup" logs/convoy.log | awk '{print $NF}' | sort | uniq -c | sort -rn | head
+  ```
+- [ ] **O3. Stop the bleeding now** (before the new code is out): in the Veup dashboard check how many SMS went out, and if you can, pause the campaign / sender for a few minutes; or block the caller's IP at nginx / the Azure firewall (`deny <ip>;`).
+- [ ] **O4. Deploy this backend change** (after merging; pushing is still on hold): then watch for the new line `OTP for <number> refused: asked again too soon` in `logs/convoy.log`: that is the limit working.
+- [ ] **O5. Not done, say if you want it:** a limit **per caller address** (this one only protects each number; someone sending to thousands of different numbers still costs SMS credit) needs either nginx `limit_req` on `/api/auth/send-otp` or Redis; and a captcha / app-attestation check would be needed to stop a determined bot.
+
 ## Housekeeping
 
 - [ ] The advance-payment work is committed on `feat/new-demand-call-flow` (both repos) but **not pushed**. `logs/*.log` show as modified: don't commit them. Earlier work on other branches may still be uncommitted.
