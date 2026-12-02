@@ -15,7 +15,7 @@ from models import SearchTrucksRequest
 from services.activity import record_search_activity
 from services.contacts import attach_mutuals_to_listings
 from services.post_expiry import expire_overdue_posts
-from services.spatial import SEARCH_PAGE_SIZE, search_truck_routes_spatial
+from services.spatial import SEARCH_PAGE_SIZE, search_truck_pins_spatial, search_truck_routes_spatial
 
 router = APIRouter(prefix="/search", tags=["search"])
 
@@ -135,6 +135,47 @@ async def search_trucks(
         }
     except Exception as e:
         logger.error(f"Error in search_trucks: {str(e)}")
+        raise HTTPException(status_code=500, detail=str(e))
+
+
+@router.post("/trucks/map")
+async def search_trucks_map(
+    search_request: SearchTrucksRequest,
+    session: AsyncSession = Depends(get_session),
+    current_user: User = Depends(get_current_user),
+):
+    """Map view of a truck search: every matching truck (not just one page) as a light
+    pin. Same filters/ranking as `POST /search/trucks`; `page` is ignored. Doesn't
+    record search history or saved demand — the list search already does that."""
+    if not search_request.origin and not search_request.destination:
+        raise HTTPException(status_code=422, detail="At least one of origin or destination is required")
+    try:
+        await expire_overdue_posts(session)
+
+        pins = await search_truck_pins_spatial(
+            session,
+            origin_lat=search_request.origin.lat if search_request.origin else None,
+            origin_lng=search_request.origin.lng if search_request.origin else None,
+            destination_lat=search_request.destination.lat if search_request.destination else None,
+            destination_lng=search_request.destination.lng if search_request.destination else None,
+            origin_state=search_request.origin.state if search_request.origin else None,
+            destination_state=search_request.destination.state if search_request.destination else None,
+            origin_is_state=bool(
+                search_request.origin and not search_request.origin.city and search_request.origin.state
+            ),
+            destination_is_state=bool(
+                search_request.destination
+                and not search_request.destination.city
+                and search_request.destination.state
+            ),
+            radius_km=search_request.radius_km,
+            truck_type=search_request.truckType,
+            min_capacity=search_request.capacity,
+            sort_by=search_request.sortBy,
+        )
+        return {"success": True, "count": len(pins), "pins": pins}
+    except Exception as e:
+        logger.error(f"Error in search_trucks_map: {str(e)}")
         raise HTTPException(status_code=500, detail=str(e))
 
 

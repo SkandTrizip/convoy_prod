@@ -90,6 +90,8 @@ async def create_truck_post(
             ),
             origin=post_data.origin.model_dump(),
             current_location=post_data.currentLocation.model_dump(),
+            load_status=post_data.loadStatus,
+            movement_status=post_data.movementStatus,
             status=DEFAULT_ACTIVE_STATUS,
             created_at=now,
             expires_at=post_expires_at(now),
@@ -329,6 +331,11 @@ async def edit_post(
             post.contact_name = edit_data.contactName
         if edit_data.contactNumber:
             post.contact_number = edit_data.contactNumber
+
+        if edit_data.loadStatus:
+            post.load_status = edit_data.loadStatus
+        if edit_data.movementStatus:
+            post.movement_status = edit_data.movementStatus
 
         # Reset expiry and ensure status is active
         now = datetime.utcnow()

@@ -858,7 +858,7 @@ It is off until you switch it on (`rechargeEnabled = false`).
 
 ### Part N: ADVANCE payment (replaces "pay after the call"), all six stages built (4 to 5 Nov)
 
-The flow now: driver accepts (final: no withdrawing afterwards) -> the requester pays the full offer by UPI (60 minutes) -> the driver confirms "I received it" (a no must be confirmed twice) -> only then the driver can start the call (30 minutes). The driver can withdraw until the requester has paid; the requester can cancel until they say they paid. No decision has a "later". Rules for every outcome (refunds, strikes, blocks, admin verdicts): `docs/ONE_TO_ONE_DIRECT_PAYMENT_API.md`. Built on branch `feat/new-demand-call-flow` in both repos: backend commits `8c986cd`, `26a65ec` (+ docs), app commits `1c2b5c2`, `fd3fc96`, `ede0b90`. **Nothing is pushed; none of it has been tried on real phones.** Tests: backend 357 pass, app 599 pass (only the old template `widget_test.dart` fails).
+The flow now: driver accepts (final: no withdrawing afterwards) -> the requester pays the full offer by UPI (10 minutes) -> the driver confirms "I received it" (a no must be confirmed twice) -> only then the driver can start the call (30 minutes). The driver can withdraw until the requester has paid; the requester can cancel until they say they paid. No decision has a "later". Rules for every outcome (refunds, strikes, blocks, admin verdicts): `docs/ONE_TO_ONE_DIRECT_PAYMENT_API.md`. Built on branch `feat/new-demand-call-flow` in both repos: backend commits `8c986cd`, `26a65ec` (+ docs), app commits `1c2b5c2`, `fd3fc96`, `ede0b90`. **Nothing is pushed; none of it has been tried on real phones.** Tests: backend 357 pass, app 599 pass (only the old template `widget_test.dart` fails).
 
 **Do these in order** (details of each step are below):
 1. N1d / N1 / N1b: the database has migrations 031 and 032 (done on local `convoy_dev`; a separate `convoy_newflow` needs them applied by hand).
@@ -880,7 +880,7 @@ The flow now: driver accepts (final: no withdrawing afterwards) -> the requester
 - [ ] **Step N1c: what the admin can do now** (needs an admin token, as for the other `/api/admin/...` endpoints; try them in Swagger): `GET /api/admin/call-payments/disputes` (the denied or unanswered payments, refunds drivers owe, and calls to look at, each with both people, the amount, the UPI ID, the timeline and the full behaviour log), then `POST /api/admin/call-payments/{request_id}/resolve` with `requester_right`, `driver_right` or `no_fault` and a note. A verdict decides whose strike it is. `GET /api/admin/call-payments/flagged` lists blocked and flagged people; `POST /api/admin/call-payments/{user_id}/reset` forgives them. Refunds themselves are chased by you outside the app (UPI can't be reversed from here).
 - [ ] **Step N1d: the local database.** Migrations 031 and 032 were applied to your local `convoy_dev` (127.0.0.1:5433) on 4 Nov. Nothing was touched on the Azure database in `.env`: apply 031 and 032 there yourself only if the stakeholders pick this flow (Step N3).
 - [ ] **Step N1e (stage 3): try the requester side on the app** (hot restart `convoynew` on branch `feat/new-demand-call-flow`; the backend is already running with the new code). With two phones (requester and driver; the driver has a UPI ID on their profile): (a) requester sends a request (the form now says the whole offer is paid after the driver accepts); (b) driver taps Accept: the requester's phone shows the pay sheet by itself ("Pay Vikram", the UPI ID, a countdown, **Pay ₹X** and **Cancel request**; no "later", can't be swiped or backed away); (c) Pay opens a UPI app, coming back asks "Did the payment go through?", Yes: "Payment sent... waiting for the driver"; (d) the driver gets "Did you receive ₹X?"; Yes tells them to start the call, **No asks "Are you sure?"** and only the second No closes the request (the requester then gets "Payment not confirmed"); (e) the requester's request status shows each stage (waiting for payment, waiting for the driver to confirm, confirmed).
-- [ ] **Step N1f (stage 4): try the driver side on the app** (hot restart `convoynew` on `feat/new-demand-call-flow`; nothing to run on the backend). Driver phone, Home banner and request sheet: (a) a new request: banner "1:1 Video Request Pending" and **Review**, sheet has Accept / Reject and "What you earn" now says the requester pays you by UPI as soon as you accept, and you start the call once you've confirmed the money; (b) after **Accept** the sheet says "Waiting for X to pay", there is **no Start call**, and **no way out for the driver** (there is no Withdraw: the requester may already be paying in their UPI app, so backing out could leave them paid with a closed request; an accepted request nobody pays lapses by itself after 60 minutes, and the requester can still cancel until they say they paid); the banner says "1:1 request waiting for payment" / **View**; (c) once the requester says they paid, the banner says "Confirm a 1:1 payment" / **Confirm** and the sheet has **Confirm payment** (the same "Did you receive ₹X?" question as the push, no "later", No asks "Are you sure?"); (d) after Yes the sheet says "X's payment is confirmed. You can start the call", the banner "1:1 call ready to start" / **Start**, and only now does **Start call** appear (then the "park safely" reminder, as before); (e) with several requests the banner counts them ("3 1:1 requests", "1 to review · 1 to confirm payment · 1 ready to call · 1 waiting for payment") and its button opens the one that needs you most (payment to confirm, then to review, then ready to call); (f) a request that closes says how: they didn't pay in time, you didn't start in time, or "please refund them" when you were paid but didn't call.
+- [ ] **Step N1f (stage 4): try the driver side on the app** (hot restart `convoynew` on `feat/new-demand-call-flow`; nothing to run on the backend). Driver phone, Home banner and request sheet: (a) a new request: banner "1:1 Video Request Pending" and **Review**, sheet has Accept / Reject and "What you earn" now says the requester pays you by UPI as soon as you accept, and you start the call once you've confirmed the money; (b) after **Accept** the sheet says "Waiting for X to pay", there is **no Start call**, and **no way out for the driver** (there is no Withdraw: the requester may already be paying in their UPI app, so backing out could leave them paid with a closed request; an accepted request nobody pays lapses by itself after 10 minutes, and the requester can still cancel until they say they paid); the banner says "1:1 request waiting for payment" / **View**; (c) once the requester says they paid, the banner says "Confirm a 1:1 payment" / **Confirm** and the sheet has **Confirm payment** (the same "Did you receive ₹X?" question as the push, no "later", No asks "Are you sure?"); (d) after Yes the sheet says "X's payment is confirmed. You can start the call", the banner "1:1 call ready to start" / **Start**, and only now does **Start call** appear (then the "park safely" reminder, as before); (e) with several requests the banner counts them ("3 1:1 requests", "1 to review · 1 to confirm payment · 1 ready to call · 1 waiting for payment") and its button opens the one that needs you most (payment to confirm, then to review, then ready to call); (f) a request that closes says how: they didn't pay in time, you didn't start in time, or "please refund them" when you were paid but didn't call.
 - [ ] **Step N1g (stage 5): the Transactions History** (hot restart `convoynew`; backend restart needed only to pick up the new `refundDue` field on ledger lines: stop it and start it again as in Step M2 (`uvicorn server:app ...`)). Profile > Transactions History: the **"I didn't receive this" button is gone** (the driver answers "Did you receive it?" once, in the call flow). A line is now a payment the driver confirmed: who, how much, when, what for, UPI ID. The "Full / Minimum amount" line and the UPI reference are gone (the whole offer is always paid). A payment whose call never happened by the driver's doing shows a red **"You owe a refund for this payment"** (driver) / **"Refund due to you"** (requester) until the team resolves it in the admin disputes list.
 - [ ] **Step N1h: the two sheets after sending a request** (app only, hot restart `convoynew`). On the map or search results open a driver's details sheet, tap **Request 1:1**, fill the form and **Send request**: (a) the form AND the driver's details sheet both close as the "Your 1:1 request" sheet opens, so only one sheet is left; (b) that sheet has a **cross at its top right** (next to the title): one tap and you are back on the map. The same happens when you already have an open request with that driver (it opens that request's sheet). A refused request (error text in the form) keeps the form and the details sheet open, as before. Dragging the sheet down still works too.
 - [ ] **Step N2: Try it before you demo it.** The whole flow can be tried end to end on two phones (Steps N1e, N1f, N1g); nobody has done that yet, so expect small things to need fixing. Backend behaviour can also be tried in Swagger (`/docs`): request, accept, `payment/paid`, `payment/confirm` (try `received: false` twice: the second needs `"sure": true`), then `start`. Things worth trying on purpose: let a window run out (the sweep runs every 30 s, `CALL_SWEEP_INTERVAL_SECONDS`; the windows are in `config.py`: `CALL_PAY_WINDOW_MINUTES`, `CALL_START_WINDOW_MINUTES`), say "paid" and have the driver say No twice, and a call under 30 s.
@@ -913,6 +913,109 @@ The flow now: driver accepts (final: no withdrawing afterwards) -> the requester
 - [ ] **O3. Stop the bleeding now** (before the new code is out): in the Veup dashboard check how many SMS went out, and if you can, pause the campaign / sender for a few minutes; or block the caller's IP at nginx / the Azure firewall (`deny <ip>;`).
 - [ ] **O4. Deploy this backend change** (after merging; pushing is still on hold): then watch for the new line `OTP for <number> refused: asked again too soon` in `logs/convoy.log`: that is the limit working.
 - [ ] **O5. Not done, say if you want it:** a limit **per caller address** (this one only protects each number; someone sending to thousands of different numbers still costs SMS credit) needs either nginx `limit_req` on `/api/auth/send-otp` or Redis; and a captcha / app-attestation check would be needed to stop a determined bot.
+
+## Part P: Payment window shortened to 10 minutes (24 Nov 2026)
+
+After the driver accepts a 1:1 request, the requester now has **10 minutes** to pay (was 60). Only the default in `config.py` changed (`CALL_PAY_WINDOW_MINUTES`); no migration, no app change needed: the app's payment countdown (`CallRequestCountdown`, shown on the pay sheet and request sheets) counts down to the server's `expiresAt`, and none of its texts mention 60 minutes, so it shows 10:00 by itself.
+
+- [ ] **P1. Deploy the backend** (after merging; pushing is still on hold). Make sure the server's environment has **no** `CALL_PAY_WINDOW_MINUTES` set, or it overrides the new default: `grep CALL_PAY_WINDOW_MINUTES .env` (nothing printed = fine).
+- [ ] **P2. Try it:** accept a request and leave it unpaid; after 10 minutes (the sweep runs every 30 s); on the requester's phone the pay sheet should start at about 10:00 and count down it closes as `payment_window_lapsed` and both people are told. Requests accepted **before** the deploy keep their old 60-minute deadline.
+- [ ] **P3. Know this:** an accepted request nobody pays counts as a strike against the requester (3 strikes block them: `CALL_PAYMENT_STRIKE_LIMIT`), so a shorter window means more strikes. Say if you want that changed.
+
+## Part Q: List / Map toggle on the search results page (24 Nov 2026)
+
+**What it is:** on the search results screen, under the route summary card, there is a small curved switch: **list icon (left, default) and map icon (right)**. Tap the map icon and the results become the same map the Trucks heatmap uses (same tiles, truck pins, numbered cluster bubbles, no heat layer), showing **every truck that matches the search, not only the 10 on the current page** (at most 1,000, the same cap the list has always had). Tap a cluster to zoom in, tap a pin to open the usual truck details sheet (call, route, mutuals). The map opens framed around the matching trucks. The sort chips and the page bar only exist in list view. **No database migration.**
+
+**Backend (in `convoy_prod`):** new `POST /api/search/trucks/map`, same body as `POST /api/search/trucks` (`page` is ignored), returns `{success, count, pins: [{id, lat, lng, truckType, capacity}]}` in the same rank order as the list. It reuses the list's exact filters (`_build_ranked_matches` in `services/spatial.py`), so the map and the list can never disagree; it does **not** save "recent searches" or "search demand" (the list call already does that). A pin sits at the truck's current location, or its origin if that is missing. Tapping a pin uses the existing `GET /api/heatmap/trucks/posts/{id}`.
+
+- [ ] **Q1. Run the unit tests** (no database needed). Expect `4 passed`:
+  ```bash
+  .venv/bin/python -m pytest tests/test_search_map_pins.py -q
+  ```
+- [ ] **Q2. Done already:** I checked on the shared dev database (read-only) that the map returns exactly as many trucks as the list's total, in the same order, for four kinds of search (origin only, origin + destination, destination only with a capacity filter, a whole state).
+- [ ] **Q3. Start the API and the app** (the app's `.env` `API_BASE_URL` must point at it):
+  ```bash
+  .venv/bin/uvicorn server:app --port 8000
+  ```
+  (If your other backend already holds port 8000, use another port and change the app's `.env`.)
+- [ ] **Q4. Try it in the app:** Search tab, search for a route (for example origin Delhi). On the results page tap the **map icon**: the screen keeps the header and the summary card and the rest becomes the map with truck pins and number bubbles. Tap a bubble (zooms in), tap a pin (details sheet; **Call Driver to Book** works). Tap the **list icon**: back to the list, same page and sort as before. Also try a search with no results (the switch is hidden) and airplane mode on the map (a "Couldn't load the map" card with **Try again**).
+- [ ] **Q5. Deploy the backend** (after merging; pushing is still on hold). Nothing to run on the server. The old app keeps working: the new endpoint is only added.
+- [ ] **Q6. Know this:** the map and the list load separately, so a truck that expires between the two calls can show on the map but be gone in the list; tapping such a pin shows "This truck post is no longer available" and the map reloads. Pull-to-refresh is a list-view gesture; on the map, a new search (or pull-to-refresh in list view, then back to the map) reloads it.
+
+## Part R: Empty / Loaded and Idle / Running on truck posts (24 Nov 2026)
+
+**What it is:** when posting a truck (and when editing a post) the driver now answers two more things with radio buttons: **Truck load: Empty or Loaded** and **Current status: Idle or Running**. They start as **Empty** and **Idle**. The two answers are shown merged, for example **"Empty & Running"** or **"Loaded & Idle"** (translated in Hindi, Marathi and Kannada too), everywhere a post's details appear: the search result cards, the truck details bottom sheet (from search results, the heatmap pins and the live truck map), the live truck map list, the Home active-post card, the Home history post card and the My Posts screen.
+
+**Old posts do not break:** the two columns are nullable and nothing is backfilled. A post made before this has no status and the app simply shows no status line for it (no made-up "Empty & Running"). Editing an old post shows the radios at Empty / Idle; saving sets them. **Reactivating** an expired post keeps whatever status it had. An old app version posting without the two fields still works (the API fields are optional), it just creates a post without a status.
+
+- [ ] **R1. Run the unit tests** (no database needed). Expect `35 passed` (this also runs the earlier map and heatmap tests):
+  ```bash
+  .venv/bin/python -m pytest tests/test_post_load_movement_status.py tests/test_search_map_pins.py tests/test_heatmap.py -q
+  ```
+- [x] **R2. (DONE 25 Nov, applied to the shared DB, 3204 existing posts left empty) Apply the migration BEFORE the new backend code runs** (this is the one that matters: the new code reads the two new columns on every post query, so without the columns every search and post call fails with a 500). Additive, nullable, safe to re-run; I tested it twice on a throwaway database (existing rows stay empty, a wrong value like `full` is refused, the throwaway database is already dropped). `psql` is at `/opt/homebrew/opt/postgresql@16/bin/psql`.
+  ```bash
+  set -a; source .env; set +a
+  psql "$DATABASE_URL" -v ON_ERROR_STOP=1 --single-transaction -f migrations/033_truck_post_load_movement_status.sql
+  ```
+  Check:
+  ```bash
+  psql "$DATABASE_URL" -c "SELECT column_name FROM information_schema.columns WHERE table_name='truck_routes' AND column_name IN ('load_status','movement_status');"
+  ```
+  Expected: 2 rows. The old backend keeps working with the columns present, so you can apply this any time before deploying.
+- [x] **R3. (DONE 25 Nov, local API running on 8000 with new code) Restart the local API** so it picks up the new code (stop the one on port 8000 first):
+  ```bash
+  .venv/bin/uvicorn server:app --host 0.0.0.0 --port 8000
+  ```
+- [ ] **R4. Try it in the app** (`API_BASE_URL` must point at that API): Post tab, fill the form; between "Select truck" and the contact card there are two new groups, **Truck load** (Empty / Loaded) and **Current status** (Idle / Running), Empty and Idle pre-picked. Pick **Loaded** and **Running**, post. Then check "Loaded & Running" shows on: Home (active post card and history card), Profile > My Posts, and when you search for that truck from another account: the result card and the details sheet. Edit the post, switch to Idle, save, and check the change shows. Also open an older post (made before): it shows no status line and nothing crashes.
+- [ ] **R5. Deploy the backend** after R2 has run on the production database (the same database as local here, so R2 already covers it). Order: migration, then backend, then the app release. An app release that sends the new fields to an old backend is harmless: the old backend ignores them.
+- [ ] **R6. Not done, say if you want it:** searching or filtering by Empty/Loaded or Idle/Running (this change only shows the status), and showing the status on the Truck Map pins themselves.
+
+## Part S: Posts showing "expired" while the server says active (25 Nov 2026)
+
+Cause: the server sends post times without a timezone ("2026-11-25T09:46:08"), and the app read them as the phone's local time (IST). That makes every post look expired 5.5 hours early, while the server (correctly) still counts it as active, so posting again says "You already have an active post". Seen on Skand Tripathi (+917408681257): his post was live until 09:46 UTC (3:16 pm IST).
+
+- [ ] **S1. Run the tests:** `cd /Users/ankit/Documents/sharkship-others/convoy_prod && .venv/bin/python -m pytest tests/test_post_timestamps_utc.py -q` (3 passed) and `cd /Users/ankit/Documents/Sharkship-apps/convoynew && flutter test test/features/search/post_timestamps_utc_test.dart` (2 passed).
+- [ ] **S2. Deploy the backend.** It now sends post times with a trailing "Z", which fixes the app versions people already have installed, no app release needed. No migration.
+- [ ] **S3. Ship the app too** (it now reads zone-less times as UTC, so it is right even against an older backend).
+- [ ] **S4. Skand's current post is genuinely active** until its expiry time, so after the fix he must delete it (or wait) before posting another. Nothing in the database was changed.
+
+## Part T: Vahan vehicle verification is failing — root cause is on ULIP's side (30 Nov 2026)
+
+Reproduced directly against ULIP's own login endpoint, with the exact credentials in `.env`:
+```bash
+curl --location --request POST 'https://www.ulip.dpiit.gov.in/ulip/v1.0.0/user/login' \
+  --header 'Content-Type: application/json' \
+  --data-raw '{"username":"zqjn_trizip_usr","password":"p@mqw0J6ue"}'
+```
+Response (same on `ulipstaging.dpiit.gov.in` too):
+```json
+{"response":"Access denied Please contact ULIP support!","error":null,"code":"412 PRECONDITION_FAILED","message":"Failed"}
+```
+This fails at the **login step**, before `VAHAN/04`/`VAHAN/05` are even called — so it is not a formatting bug in
+our vehicle-number/chassis-number request (I checked both against the latest spec, `ULIP_VAHAN_Integration_Requirement
+(2).pdf` v7.0, and they match). It looks like an account-level block on ULIP's side: IP not whitelisted, credentials
+revoked/expired, or the account suspended. Only NLDSL/ULIP support, or whoever holds the ULIP account, can resolve this.
+
+- [ ] **T1. Contact ULIP/NLDS support** (or check the account dashboard) about the `412 PRECONDITION_FAILED` /
+  "Access denied Please contact ULIP support!" response for username `zqjn_trizip_usr`. Worth asking specifically
+  whether our production server's outbound IP is on their whitelist, and whether the account/subscription is active.
+- [x] **T2. Fixed a real bug while investigating:** `services/ulip.py` was swallowing ULIP's actual error text.
+  ULIP puts the useful explanation in the `response` field and leaves `message` as a generic word ("Failed"); our
+  code only ever read `message`. Added `_ulip_error_detail()` and used it everywhere we raise on a ULIP error
+  (login failure, login `error:true`, and the VAHAN/SARATHI call itself), so logs and the API's error message now
+  show the real reason (e.g. "Access denied Please contact ULIP support!") instead of just "Failed". No migration,
+  no behavior change beyond clearer error text.
+- [ ] **T3. Once ULIP support unblocks the account**, re-run this to confirm (uses the real production ULIP API —
+  only do this once access is actually restored):
+  ```bash
+  cd /Users/ankit/Documents/sharkship-others/convoy_prod
+  .venv/bin/python -c "
+  from services.ulip import verify_vehicle_registration
+  import json
+  print(json.dumps(verify_vehicle_registration('TN28AQ3165'), indent=2))
+  "
+  ```
+  Expect `"verified": true` with real RC data, not an error message.
 
 ## Housekeeping
 

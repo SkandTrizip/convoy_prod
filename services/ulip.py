@@ -63,6 +63,19 @@ def _ulip_api_url(path: str) -> str:
     return f"{ULIP_BASE_URL.rstrip('/')}/{path.lstrip('/')}"
 
 
+def _ulip_error_detail(data: dict[str, Any], fallback: str) -> str:
+    """Pull the human-readable reason out of a ULIP error payload. ULIP puts the
+    actual explanation (e.g. "Access denied Please contact ULIP support!") in
+    `response`, while `message` is often just a generic code word (e.g. "Failed")."""
+    response = data.get("response")
+    if isinstance(response, str) and response.strip():
+        return response.strip()
+    message = data.get("message")
+    if isinstance(message, str) and message.strip():
+        return message.strip()
+    return fallback
+
+
 def _extract_login_token(data: dict[str, Any]) -> str | None:
     response = data.get("response")
     if isinstance(response, dict):
@@ -95,11 +108,11 @@ def _get_ulip_token(*, force_refresh: bool = False) -> str:
     data = response.json() if response.content else {}
 
     if response.status_code >= 400:
-        message = data.get("message") or response.text
-        raise RuntimeError(f"ULIP login failed ({response.status_code}): {message}")
+        detail = _ulip_error_detail(data, response.text)
+        raise RuntimeError(f"ULIP login failed ({response.status_code}): {detail}")
 
     if str(data.get("error", "")).lower() == "true":
-        raise RuntimeError(data.get("message") or "ULIP login failed")
+        raise RuntimeError(_ulip_error_detail(data, "ULIP login failed"))
 
     token = _extract_login_token(data)
     if not token:
@@ -113,7 +126,7 @@ def _get_ulip_token(*, force_refresh: bool = False) -> str:
 
 def _unwrap_ulip_payload(data: dict[str, Any]) -> Any:
     if str(data.get("error", "")).lower() == "true":
-        raise ValueError(data.get("message") or "ULIP returned an error")
+        raise ValueError(_ulip_error_detail(data, "ULIP returned an error"))
 
     response = data.get("response")
     if isinstance(response, list) and response:
@@ -162,8 +175,8 @@ def _call_ulip(path: str, body: dict[str, Any]) -> dict[str, Any]:
 
     data = response.json() if response.content else {}
     if response.status_code >= 400:
-        message = data.get("message") or data.get("error") or response.text
-        raise RuntimeError(f"ULIP {path} failed ({response.status_code}): {message}")
+        detail = _ulip_error_detail(data, response.text)
+        raise RuntimeError(f"ULIP {path} failed ({response.status_code}): {detail}")
 
     return data
 

@@ -1,5 +1,5 @@
 import uuid
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta
 
 from decimal import Decimal
 
@@ -23,6 +23,19 @@ from db.base import (
     Video,
     VideoComment,
 )
+
+
+def utc_iso(value: datetime | None) -> str | None:
+    """ISO-8601 for a naive-UTC database timestamp, with an explicit "Z".
+
+    The database stores naive UTC. FastAPI would send those without a zone
+    suffix, and clients read a zone-less time as *local* — in IST that makes a
+    post look expired 5.5 hours early."""
+    if value is None:
+        return None
+    if value.tzinfo is not None:
+        return value.isoformat()
+    return value.isoformat() + "Z"
 
 
 def parse_uuid(value: str) -> uuid.UUID:
@@ -138,11 +151,13 @@ def truck_route_to_dict(route: TruckRoute, destinations: list[TruckRouteDestinat
         "origin": route.origin,
         "destinations": [destination_to_dict(d) for d in destinations],
         "currentLocation": route.current_location,
+        "loadStatus": route.load_status,
+        "movementStatus": route.movement_status,
         "originName": route.origin_name,
         "status": "expired" if expired else route.status,
         "isExpired": expired,
-        "createdAt": route.created_at,
-        "expiresAt": route.expires_at,
+        "createdAt": utc_iso(route.created_at),
+        "expiresAt": utc_iso(route.expires_at),
     }
 
 

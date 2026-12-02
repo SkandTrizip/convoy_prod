@@ -250,6 +250,10 @@ class TruckRoute(Base):
     origin: Mapped[dict] = mapped_column(JSONB, nullable=False)
     current_location: Mapped[dict | None] = mapped_column(JSONB, nullable=True)
     price: Mapped[Decimal | None] = mapped_column(Numeric(12, 2), nullable=True)
+    # What the driver said about the truck when posting: "empty" | "loaded", and
+    # "idle" | "running". NULL on posts made before these existed (migration 033).
+    load_status: Mapped[str | None] = mapped_column(String(16), nullable=True)
+    movement_status: Mapped[str | None] = mapped_column(String(16), nullable=True)
     status: Mapped[str] = mapped_column(String(32), default="available", nullable=False)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=False), default=datetime.utcnow)
     expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=False), nullable=False)

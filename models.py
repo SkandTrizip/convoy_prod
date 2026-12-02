@@ -276,6 +276,12 @@ class CreateTruckPostRequest(BaseModel):
     contactNumber: Optional[str] = Field(
         None, description="Contact number for this post. Defaults to the user's own mobile if omitted."
     )
+    loadStatus: Optional[Literal["empty", "loaded"]] = Field(
+        None, description="Is the truck empty or loaded? Optional so older app versions keep working."
+    )
+    movementStatus: Optional[Literal["idle", "running"]] = Field(
+        None, description="Is the truck idle or running? Optional so older app versions keep working."
+    )
 
 
 class EditTruckPostRequest(BaseModel):
@@ -286,6 +292,12 @@ class EditTruckPostRequest(BaseModel):
     currentLocation: Optional[Location] = None
     contactName: Optional[str] = Field(None, description="Override this post's contact name")
     contactNumber: Optional[str] = Field(None, description="Override this post's contact number")
+    loadStatus: Optional[Literal["empty", "loaded"]] = Field(
+        None, description="Change the post's empty/loaded status; omitted keeps the current one"
+    )
+    movementStatus: Optional[Literal["idle", "running"]] = Field(
+        None, description="Change the post's idle/running status; omitted keeps the current one"
+    )
 
 
 class AdminUpdateUserRequest(BaseModel):

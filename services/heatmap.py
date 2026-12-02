@@ -25,7 +25,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from config import HEATMAP_REEL_WINDOW_DAYS
 from db.base import TruckRoute, User
-from db.serializers import profile_photo_url
+from db.serializers import profile_photo_url, utc_iso
 from services.contacts import attach_mutuals_to_listings
 from services.destinations import destination_to_dict, get_destinations_for_routes
 from services.post_expiry import ACTIVE_POST_STATUSES
@@ -290,8 +290,10 @@ async def get_live_post_detail(
         # Same fallback as the pin position: a missing/malformed current location
         # falls back to the origin, so the app's parser always gets coordinates.
         "currentLocation": route.current_location if _has_coordinates(route.current_location) else route.origin,
-        "createdAt": route.created_at,
-        "expiresAt": route.expires_at,
+        "loadStatus": route.load_status,
+        "movementStatus": route.movement_status,
+        "createdAt": utc_iso(route.created_at),
+        "expiresAt": utc_iso(route.expires_at),
         "destinations": [destination_to_dict(d) for d in destinations],
     }
 

@@ -20,7 +20,7 @@ Side exits: `rejected` (the driver rejected a pending request), `cancelled` (the
 | Stage | Window | When it runs out |
 |---|---|---|
 | `pending` | `CALL_REQUEST_TTL_MINUTES` (30) from the request | `expired` / `no_response` |
-| `accepted` | `CALL_PAY_WINDOW_MINUTES` (60) from the acceptance | `expired` / `payment_window_lapsed`, both told |
+| `accepted` | `CALL_PAY_WINDOW_MINUTES` (10) from the acceptance | `expired` / `payment_window_lapsed`, both told |
 | `payment_claimed` | `CALL_CLAIM_CONFIRM_TTL_HOURS` (24) from the claim | `payment_disputed` / `provider_silent`, both told, for admin review (never closed quietly: the requester says they paid) |
 | `ready` / `ringing` | `CALL_START_WINDOW_MINUTES` (30) from the driver's confirmation | `expired` / `start_window_lapsed`, the requester told |
 

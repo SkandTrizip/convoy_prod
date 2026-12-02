@@ -105,7 +105,7 @@ CALL_FEEDBACK_TTL_HOURS = int(os.environ.get("CALL_FEEDBACK_TTL_HOURS", "24"))
 # Advance payment (new flow): once the driver accepts, the requester has this long to pay; once the driver
 # confirms they were paid, the driver has this long to start the call; a payment the driver never answers
 # about is sent to admin review after this many hours.
-CALL_PAY_WINDOW_MINUTES = int(os.environ.get("CALL_PAY_WINDOW_MINUTES", "60"))
+CALL_PAY_WINDOW_MINUTES = int(os.environ.get("CALL_PAY_WINDOW_MINUTES", "10"))
 CALL_START_WINDOW_MINUTES = int(os.environ.get("CALL_START_WINDOW_MINUTES", "30"))
 CALL_CLAIM_CONFIRM_TTL_HOURS = int(os.environ.get("CALL_CLAIM_CONFIRM_TTL_HOURS", "24"))
 # A requester whose calls of >= CALL_CONNECT_THRESHOLD_SECONDS (with the provider's mic and camera on for
